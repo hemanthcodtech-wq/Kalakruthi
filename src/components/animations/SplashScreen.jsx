@@ -39,7 +39,7 @@ export default function SplashScreen() {
             initial={{ opacity: 0, scale: 0.96 }}
             animate={{ opacity: 1, scale: 1 }}
             transition={{ duration: 0.5, delay: 0.2 }}
-            className="relative z-10 flex flex-col items-center px-8 py-10 border border-[#C5A46D]/40"
+            className="relative z-10 flex flex-col items-center px-10 py-10 bg-[#FFFBF4]/95 border border-[#C5A46D]/60 shadow-lg"
           >
             <motion.img
               src={logo}
@@ -47,13 +47,13 @@ export default function SplashScreen() {
               initial={{ opacity: 0, y: 12 }}
               animate={{ opacity: 1, y: 0 }}
               transition={{ duration: 0.5, delay: 0.35 }}
-              className="h-16 md:h-20 w-auto object-contain brightness-0 invert mb-5"
+              className="h-16 md:h-20 w-auto object-contain mb-5"
             />
             <motion.p
               initial={{ opacity: 0, letterSpacing: '0.15em' }}
               animate={{ opacity: 1, letterSpacing: '0.32em' }}
               transition={{ duration: 0.6, delay: 0.55 }}
-              className="font-luxury text-sm md:text-base uppercase text-[#C5A46D]"
+              className="font-luxury text-sm md:text-base uppercase text-[#641C34]"
             >
               Tradition, Reimagined.
             </motion.p>
