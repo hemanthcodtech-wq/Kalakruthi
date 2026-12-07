@@ -1,0 +1,102 @@
+@import "tailwindcss";
+
+@theme {
+  --color-burgundy: #641C34;
+  --color-burgundy-deep: #481323;
+  --color-ivory: #FFFBF4;
+  --color-gold: #C5A46D;
+  --color-espresso: #241A17;
+  --color-dusty-rose: #D8B4AC;
+  --color-warm-sand: #EDE3D5;
+  --color-pure-white: #FFFFFF;
+
+  --font-luxury: "Cormorant Garamond", Georgia, serif;
+  --font-editorial: "Playfair Display", Georgia, serif;
+  --font-body: "DM Sans", -apple-system, BlinkMacSystemFont, sans-serif;
+  --font-ui: "Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, sans-serif;
+}
+
+@layer base {
+  html {
+    scroll-behavior: auto;
+    font-family: var(--font-body);
+    background-color: var(--color-ivory);
+    color: var(--color-espresso);
+    overflow-x: hidden;
+  }
+
+  body {
+    overflow-x: hidden;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+  }
+
+  h1, h2, h3, .font-luxury {
+    font-family: var(--font-luxury);
+  }
+
+  .font-editorial {
+    font-family: var(--font-editorial);
+  }
+
+  .font-ui {
+    font-family: var(--font-ui);
+  }
+}
+
+/* Subtle Indian textile weave pattern */
+.textile-bg {
+  background-image: radial-gradient(rgba(197, 164, 109, 0.12) 1px, transparent 1px),
+    radial-gradient(rgba(100, 28, 52, 0.05) 1px, transparent 1px);
+  background-size: 24px 24px;
+  background-position: 0 0, 12px 12px;
+}
+
+/* Marquee animation */
+@keyframes marquee-scroll {
+  0% {
+    transform: translateX(0%);
+  }
+  100% {
+    transform: translateX(-50%);
+  }
+}
+
+.animate-marquee {
+  display: flex;
+  width: max-content;
+  animation: marquee-scroll 32s linear infinite;
+}
+
+.animate-marquee:hover {
+  animation-play-state: paused;
+}
+
+/* Custom scrollbar */
+::-webkit-scrollbar {
+  width: 6px;
+}
+
+::-webkit-scrollbar-track {
+  background: #FFFBF4;
+}
+
+::-webkit-scrollbar-thumb {
+  background: #C5A46D;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: #641C34;
+}
+
+/* Reduced motion support */
+@media (prefers-reduced-motion: reduce) {
+  .animate-marquee {
+    animation: none;
+  }
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}
