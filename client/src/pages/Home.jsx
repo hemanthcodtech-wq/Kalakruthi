@@ -1,14 +1,16 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Helmet } from 'react-helmet-async';
+import { useQuery } from '@tanstack/react-query';
 import { Swiper, SwiperSlide } from 'swiper/react';
 import { Autoplay, EffectFade, Navigation } from 'swiper/modules';
 import { ArrowRight, ShieldCheck, Truck, Headphones, MapPin, Plus } from 'lucide-react';
 import 'swiper/css';
 import 'swiper/css/effect-fade';
 
-import { COLLECTIONS, PRODUCTS } from '../services/catalogData';
-import { formatINR } from '../services/products';
+import { COLLECTIONS } from '../services/catalogData';
+import { fetchCollections } from '../services/collections';
+import { fetchProducts, formatINR } from '../services/products';
 import ProductCard from '../components/products/ProductCard';
 import { useCartStore } from '../stores/cartStore';
 import { useUIStore } from '../stores/uiStore';
@@ -55,15 +57,49 @@ export default function Home() {
   const addItem = useCartStore((s) => s.addItem);
   const { openCart, addToast, setCursorText } = useUIStore();
 
-  const newArrivals = PRODUCTS.filter((p) => p.isNewArrival).slice(0, 4);
-  const bestSellers = PRODUCTS.filter((p) => p.isBestSeller);
-  const lookbookProduct = PRODUCTS[0];
+  const { data: liveCollections = COLLECTIONS } = useQuery({
+    queryKey: ['collections'],
+    queryFn: fetchCollections,
+  });
+
+  const { data: liveProducts = [] } = useQuery({
+    queryKey: ['products'],
+    queryFn: () => fetchProducts(),
+  });
+
+  const { data: liveBanners = [] } = useQuery({
+    queryKey: ['banners'],
+    queryFn: async () => {
+      const apiBase = import.meta.env.VITE_API_URL || 'http://localhost:5000';
+      const res = await fetch(`${apiBase}/api/banners`);
+      if (!res.ok) return [];
+      const rows = await res.json();
+      return Array.isArray(rows)
+        ? rows
+            .filter((b) => b.active !== false)
+            .map((b) => ({
+              eyebrow: b.subtitle || 'KALAKRUTI',
+              title: b.title,
+              description: b.description || '',
+              primaryCta: { label: b.button_text || 'Explore Collection', to: b.redirect_url || '/shop' },
+              image: b.desktop_image,
+              mobileImage: b.mobile_image || b.desktop_image,
+            }))
+        : [];
+    },
+  });
+
+  const activeHeroSlides = liveBanners.length > 0 ? liveBanners : HERO_SLIDES;
+
+  const newArrivals = liveProducts.filter((p) => p.isNewArrival).slice(0, 4);
+  const bestSellers = liveProducts.filter((p) => p.isBestSeller);
+  const lookbookProduct = liveProducts[0];
 
   const budgetBuckets = [
     { label: 'Under ₹999', max: 999 },
     { label: 'Under ₹1,499', max: 1499 },
     { label: 'Under ₹1,999', max: 1999 },
-  ].filter((b) => PRODUCTS.some((p) => p.price <= b.max));
+  ].filter((b) => liveProducts.some((p) => p.price <= b.max));
 
   const handleNewsletter = (e) => {
     e.preventDefault();
@@ -87,7 +123,7 @@ export default function Home() {
       </Helmet>
 
       {/* Section 1 — Cinematic Fashion Hero */}
-      <section className="relative h-[88vh] min-h-[580px] -mt-16 md:-mt-20 overflow-hidden bg-[#241A17]">
+      <section className="relative h-[46vh] min-h-[320px] sm:h-[56vh] md:h-[88vh] md:min-h-[580px] -mt-16 md:-mt-20 overflow-hidden bg-[#241A17]">
         <Swiper
           modules={[Autoplay, EffectFade, Navigation]}
           effect="fade"
@@ -96,20 +132,23 @@ export default function Home() {
           onSlideChange={(swiper) => setActiveSlide(swiper.realIndex)}
           className="h-full w-full"
         >
-          {HERO_SLIDES.map((slide, idx) => (
+          {activeHeroSlides.map((slide, idx) => (
             <SwiperSlide key={idx} className="relative h-full w-full">
-              <img
-                src={slide.image}
-                alt={slide.title.replace('\n', ' ')}
-                className="h-full w-full object-cover object-top scale-105 transition-transform duration-[6000ms]"
-              />
+              <picture>
+                <source media="(max-width: 767px)" srcSet={slide.mobileImage || slide.image} />
+                <img
+                  src={slide.image}
+                  alt={slide.title.replace('\n', ' ')}
+                  className="h-full w-full object-contain md:object-cover object-center md:object-top md:scale-105 transition-transform duration-[6000ms]"
+                />
+              </picture>
               <div className="absolute inset-0 bg-gradient-to-r from-[#241A17]/75 via-[#241A17]/35 to-transparent" />
 
-              <div className="absolute inset-0 max-w-[1440px] mx-auto px-6 md:px-12 flex flex-col justify-end pb-20 md:pb-24">
-                <p className="font-ui text-[11px] uppercase tracking-[0.26em] text-[#C5A46D] mb-4">
+              <div className="absolute inset-0 max-w-[1440px] mx-auto px-5 md:px-12 flex flex-col justify-end pb-10 md:pb-24">
+                <p className="font-ui text-[10px] md:text-[11px] uppercase tracking-[0.26em] text-[#C5A46D] mb-2 md:mb-4">
                   {slide.eyebrow}
                 </p>
-                <h1 className="font-luxury text-5xl sm:text-6xl md:text-7xl lg:text-8xl text-[#FFFBF4] whitespace-pre-line leading-[0.98] mb-5">
+                <h1 className="font-luxury text-3xl sm:text-5xl md:text-7xl lg:text-8xl text-[#FFFBF4] whitespace-pre-line leading-[0.98] mb-3 md:mb-5">
                   {slide.title}
                 </h1>
                 <p className="text-sm md:text-base text-[#FFFBF4]/85 max-w-md mb-8 leading-relaxed">
@@ -139,12 +178,12 @@ export default function Home() {
         {/* Slide Indicator */}
         <div className="absolute bottom-8 right-6 md:right-12 z-10 flex items-center gap-3 text-[#FFFBF4]">
           <span className="font-ui text-xs tracking-[0.2em]">
-            0{activeSlide + 1} / 0{HERO_SLIDES.length}
+            0{activeSlide + 1} / 0{activeHeroSlides.length}
           </span>
           <div className="w-16 h-[1px] bg-[#FFFBF4]/30">
             <div
               className="h-full bg-[#C5A46D] transition-all duration-500"
-              style={{ width: `${((activeSlide + 1) / HERO_SLIDES.length) * 100}%` }}
+              style={{ width: `${((activeSlide + 1) / activeHeroSlides.length) * 100}%` }}
             />
           </div>
         </div>
@@ -184,7 +223,7 @@ export default function Home() {
         </div>
 
         <div className="grid grid-cols-1 md:grid-cols-12 gap-6">
-          {COLLECTIONS.slice(0, 3).map((col, idx) => (
+          {liveCollections.slice(0, 3).map((col, idx) => (
             <Link
               key={col.slug}
               to={`/collections/${col.slug}`}
@@ -366,7 +405,7 @@ export default function Home() {
           <div className="lg:col-span-7 relative aspect-[4/5] bg-[#EDE3D5] overflow-hidden">
             <img
               src={lookbook1}
-              alt={lookbookProduct.name}
+              alt={lookbookProduct?.name || 'Kalakruti Lookbook'}
               className="w-full h-full object-cover"
             />
             <button
@@ -379,7 +418,7 @@ export default function Home() {
           </div>
 
           <div className="lg:col-span-5">
-            {hotspotOpen && (
+            {hotspotOpen && lookbookProduct && (
               <div className="p-6 md:p-8 border border-[#C5A46D]/35 bg-[#FFFBF4] space-y-5">
                 <p className="font-ui text-[10px] uppercase tracking-[0.2em] text-[#C5A46D]">
                   FEATURED IN THIS LOOK

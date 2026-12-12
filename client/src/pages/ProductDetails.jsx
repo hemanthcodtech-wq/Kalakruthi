@@ -1,9 +1,9 @@
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { useParams, Link, useNavigate } from 'react-router-dom';
 import { Helmet } from 'react-helmet-async';
+import { useQuery } from '@tanstack/react-query';
 import { Heart, Ruler, ChevronDown } from 'lucide-react';
-import { PRODUCTS } from '../services/catalogData';
-import { formatINR, getDiscountPercent } from '../services/products';
+import { fetchProductBySlug, fetchProducts, formatINR, getDiscountPercent } from '../services/products';
 import { useCartStore } from '../stores/cartStore';
 import { useWishlistStore } from '../stores/wishlistStore';
 import { useUIStore } from '../stores/uiStore';
@@ -12,18 +12,41 @@ import ProductCard from '../components/products/ProductCard';
 export default function ProductDetails() {
   const { slug } = useParams();
   const navigate = useNavigate();
-  const product = PRODUCTS.find((p) => p.slug === slug);
+
+  const { data: product, isLoading } = useQuery({
+    queryKey: ['product', slug],
+    queryFn: () => fetchProductBySlug(slug),
+  });
+
+  const { data: allProducts = [] } = useQuery({
+    queryKey: ['products'],
+    queryFn: () => fetchProducts(),
+  });
 
   const [activeImage, setActiveImage] = useState(0);
-  const [selectedSize, setSelectedSize] = useState(product?.sizes?.[0] || '');
-  const [selectedColor, setSelectedColor] = useState(
-    product?.colors?.[0]?.name || ''
-  );
+  const [selectedSize, setSelectedSize] = useState('');
+  const [selectedColor, setSelectedColor] = useState('');
   const [openAccordion, setOpenAccordion] = useState('details');
+
+  useEffect(() => {
+    if (product) {
+      setSelectedSize(product.sizes?.[0] || '');
+      setSelectedColor(product.colors?.[0]?.name || '');
+      setActiveImage(0);
+    }
+  }, [product]);
 
   const addItem = useCartStore((s) => s.addItem);
   const { toggleItem, isInWishlist } = useWishlistStore();
   const { openCart, addToast } = useUIStore();
+
+  if (isLoading) {
+    return (
+      <div className="max-w-[1440px] mx-auto px-5 md:px-12 py-16">
+        <div className="aspect-[16/9] bg-[#EDE3D5] animate-pulse" />
+      </div>
+    );
+  }
 
   if (!product) {
     return (
@@ -39,18 +62,54 @@ export default function ProductDetails() {
     );
   }
 
-  const discount = getDiscountPercent(product.price, product.originalPrice);
+  const activeColorObj = product?.colors?.find((c) => c.name === selectedColor);
+  const availableSizes = (() => {
+    if (activeColorObj?.sizePricesMap && Object.keys(activeColorObj.sizePricesMap).length > 0) {
+      return Object.keys(activeColorObj.sizePricesMap);
+    }
+    if (activeColorObj?.sizes) {
+      return String(activeColorObj.sizes)
+        .split(',')
+        .map((s) => s.trim())
+        .filter(Boolean);
+    }
+    return product?.sizes || [];
+  })();
+  const rawVariantPrice =
+    activeColorObj?.sizePricesMap?.[selectedSize] ||
+    (activeColorObj?.price ? Number(activeColorObj.price) : null);
+
+  const saleRatio =
+    product?.originalPrice && product.originalPrice > product.price
+      ? product.price / product.originalPrice
+      : 1;
+
+  const activePrice = rawVariantPrice
+    ? Math.round(rawVariantPrice * saleRatio)
+    : product?.price;
+
+  const activeOriginalPrice = rawVariantPrice && saleRatio < 1
+    ? rawVariantPrice
+    : product?.originalPrice;
+
+  const discount = product ? getDiscountPercent(activePrice, activeOriginalPrice) : 0;
   const wishlisted = isInWishlist(product.id);
-  const related = PRODUCTS.filter((p) => p.id !== product.id).slice(0, 4);
+  const related = allProducts.filter((p) => p.id !== product.id).slice(0, 4);
 
   const handleAddToBag = () => {
-    addItem(product, { size: selectedSize, color: selectedColor });
+    addItem(
+      { ...product, price: activePrice, originalPrice: activeOriginalPrice },
+      { size: selectedSize, color: selectedColor }
+    );
     addToast(`${product.name} added to bag`);
     openCart();
   };
 
   const handleBuyNow = () => {
-    addItem(product, { size: selectedSize, color: selectedColor });
+    addItem(
+      { ...product, price: activePrice, originalPrice: activeOriginalPrice },
+      { size: selectedSize, color: selectedColor }
+    );
     navigate('/checkout');
   };
 
@@ -129,11 +188,11 @@ export default function ProductDetails() {
               </h1>
               <div className="flex items-center gap-3 mt-3">
                 <span className="font-ui text-xl font-medium">
-                  {formatINR(product.price)}
+                  {formatINR(activePrice)}
                 </span>
-                {product.originalPrice && (
+                {activeOriginalPrice && activeOriginalPrice > activePrice && (
                   <span className="font-ui text-sm text-[#241A17]/45 line-through">
-                    {formatINR(product.originalPrice)}
+                    {formatINR(activeOriginalPrice)}
                   </span>
                 )}
                 {discount > 0 && (
@@ -157,7 +216,13 @@ export default function ProductDetails() {
                   {product.colors.map((c) => (
                     <button
                       key={c.name}
-                      onClick={() => setSelectedColor(c.name)}
+                      onClick={() => {
+                        setSelectedColor(c.name);
+                        if (c.image) {
+                          const idx = product.images.indexOf(c.image);
+                          if (idx >= 0) setActiveImage(idx);
+                        }
+                      }}
                       title={c.name}
                       className={`h-7 w-7 rounded-full border-2 ${
                         selectedColor === c.name
@@ -185,7 +250,7 @@ export default function ProductDetails() {
                 </Link>
               </div>
               <div className="flex flex-wrap gap-2.5">
-                {product.sizes.map((s) => (
+                {availableSizes.map((s) => (
                   <button
                     key={s}
                     onClick={() => setSelectedSize(s)}

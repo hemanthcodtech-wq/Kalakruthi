@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { Helmet } from 'react-helmet-async';
 import { motion } from 'framer-motion';
 import { Eye, EyeOff, ShieldCheck, Heart, Package } from 'lucide-react';
@@ -9,13 +9,36 @@ import { useUIStore } from '../stores/uiStore';
 
 export function Login() {
   const navigate = useNavigate();
+  const [searchParams] = useSearchParams();
+  const redirectTo = searchParams.get('redirect') || '/account';
   const addToast = useUIStore((s) => s.addToast);
   const [showPassword, setShowPassword] = useState(false);
+  const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
+  const [loading, setLoading] = useState(false);
 
-  const handleSubmit = (e) => {
+  const apiBase = import.meta.env.VITE_API_URL || 'http://localhost:5000';
+
+  const handleSubmit = async (e) => {
     e.preventDefault();
-    addToast('Signed in to your Kalakruti account.');
-    navigate('/account');
+    setLoading(true);
+    try {
+      const res = await fetch(`${apiBase}/api/auth/login`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ email, password }),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || 'Invalid credentials');
+      localStorage.setItem('kalakruti-customer-token', data.token);
+      localStorage.setItem('kalakruti-customer-user', JSON.stringify(data.customer));
+      addToast('Signed in to your Kalakruti account.');
+      navigate(redirectTo, { replace: true });
+    } catch (err) {
+      addToast(err.message || 'Sign in failed.', 'error');
+    } finally {
+      setLoading(false);
+    }
   };
 
   return (
@@ -70,6 +93,8 @@ export function Login() {
                 <input
                   type="email"
                   required
+                  value={email}
+                  onChange={(e) => setEmail(e.target.value)}
                   placeholder="you@example.com"
                   className="w-full px-4 py-3 border border-[#C5A46D]/45 bg-transparent text-sm focus:outline-none focus:border-[#641C34]"
                 />
@@ -83,6 +108,8 @@ export function Login() {
                   <input
                     type={showPassword ? 'text' : 'password'}
                     required
+                    value={password}
+                    onChange={(e) => setPassword(e.target.value)}
                     placeholder="Enter your password"
                     className="w-full px-4 py-3 pr-11 border border-[#C5A46D]/45 bg-transparent text-sm focus:outline-none focus:border-[#641C34]"
                   />
@@ -147,11 +174,66 @@ export function Login() {
 export function Register() {
   const navigate = useNavigate();
   const addToast = useUIStore((s) => s.addToast);
+  const [step, setStep] = useState('details');
+  const [name, setName] = useState('');
+  const [email, setEmail] = useState('');
+  const [phone, setPhone] = useState('');
+  const [password, setPassword] = useState('');
+  const [confirmPassword, setConfirmPassword] = useState('');
+  const [showPassword, setShowPassword] = useState(false);
+  const [otp, setOtp] = useState('');
+  const [loading, setLoading] = useState(false);
 
-  const handleSubmit = (e) => {
+  const apiBase = import.meta.env.VITE_API_URL || 'http://localhost:5000';
+
+  const handleSendOtp = async (e) => {
     e.preventDefault();
-    addToast('Account created. Welcome to Kalakruti.');
-    navigate('/account');
+    if (password.length < 6) {
+      addToast('Password must be at least 6 characters.', 'error');
+      return;
+    }
+    if (password !== confirmPassword) {
+      addToast('Passwords do not match.', 'error');
+      return;
+    }
+    setLoading(true);
+    try {
+      const res = await fetch(`${apiBase}/api/auth/send-otp`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ name, email, phone, password, confirmPassword }),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || 'Could not send OTP');
+      addToast('Verification OTP sent to your email.');
+      setStep('otp');
+    } catch (err) {
+      addToast(err.message || 'Unable to send OTP.', 'error');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleVerifyOtp = async (e) => {
+    e.preventDefault();
+    setLoading(true);
+    try {
+      const res = await fetch(`${apiBase}/api/auth/verify-otp`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ name, email, phone, password, confirmPassword, otp }),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || 'Invalid OTP');
+      localStorage.setItem('kalakruti-customer-token', data.token);
+      localStorage.setItem('kalakruti-customer-user', JSON.stringify(data.customer));
+      addToast('Account verified and created. Welcome to Kalakruti.');
+      navigate('/account');
+    } catch (err) {
+      addToast(err.message || 'OTP verification failed.', 'error');
+    } finally {
+      setLoading(false);
+    }
   };
 
   return (
@@ -181,7 +263,7 @@ export function Register() {
         </div>
         <div className="lg:col-span-6 flex items-center justify-center p-6 md:p-14 bg-[#FFFBF4] textile-bg">
           <form
-            onSubmit={handleSubmit}
+            onSubmit={step === 'details' ? handleSendOtp : handleVerifyOtp}
             className="w-full max-w-md border border-[#C5A46D]/40 bg-[#FFFBF4] p-8 md:p-10 space-y-6 shadow-sm"
           >
             <div className="text-center space-y-2">
@@ -189,33 +271,100 @@ export function Register() {
               <p className="font-ui text-[11px] uppercase tracking-[0.22em] text-[#C5A46D]">
                 JOIN KALAKRUTI
               </p>
-              <h1 className="font-luxury text-4xl">Create Account</h1>
+              <h1 className="font-luxury text-4xl">
+                {step === 'details' ? 'Create Account' : 'Verify Email OTP'}
+              </h1>
             </div>
-            <div className="space-y-4">
-              <input
-                type="text"
-                required
-                placeholder="Full Name"
-                className="w-full px-4 py-3 border border-[#C5A46D]/45 bg-transparent text-sm focus:outline-none focus:border-[#641C34]"
-              />
-              <input
-                type="email"
-                required
-                placeholder="Email address"
-                className="w-full px-4 py-3 border border-[#C5A46D]/45 bg-transparent text-sm focus:outline-none focus:border-[#641C34]"
-              />
-              <input
-                type="password"
-                required
-                placeholder="Password"
-                className="w-full px-4 py-3 border border-[#C5A46D]/45 bg-transparent text-sm focus:outline-none focus:border-[#641C34]"
-              />
-            </div>
+
+            {step === 'details' ? (
+              <div className="space-y-4">
+                <input
+                  type="text"
+                  required
+                  value={name}
+                  onChange={(e) => setName(e.target.value)}
+                  placeholder="Full Name"
+                  className="w-full px-4 py-3 border border-[#C5A46D]/45 bg-transparent text-sm focus:outline-none focus:border-[#641C34]"
+                />
+                <input
+                  type="email"
+                  required
+                  value={email}
+                  onChange={(e) => setEmail(e.target.value)}
+                  placeholder="Email address"
+                  className="w-full px-4 py-3 border border-[#C5A46D]/45 bg-transparent text-sm focus:outline-none focus:border-[#641C34]"
+                />
+                <input
+                  type="tel"
+                  required
+                  value={phone}
+                  onChange={(e) => setPhone(e.target.value)}
+                  placeholder="Mobile Number"
+                  className="w-full px-4 py-3 border border-[#C5A46D]/45 bg-transparent text-sm focus:outline-none focus:border-[#641C34]"
+                />
+                <div className="relative">
+                  <input
+                    type={showPassword ? 'text' : 'password'}
+                    required
+                    minLength={6}
+                    value={password}
+                    onChange={(e) => setPassword(e.target.value)}
+                    placeholder="Password (min 6 characters)"
+                    className="w-full px-4 py-3 pr-11 border border-[#C5A46D]/45 bg-transparent text-sm focus:outline-none focus:border-[#641C34]"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setShowPassword(!showPassword)}
+                    aria-label="Toggle password"
+                    className="absolute right-3 top-3 text-[#241A17]/50 hover:text-[#641C34]"
+                  >
+                    {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                  </button>
+                </div>
+                <input
+                  type={showPassword ? 'text' : 'password'}
+                  required
+                  minLength={6}
+                  value={confirmPassword}
+                  onChange={(e) => setConfirmPassword(e.target.value)}
+                  placeholder="Confirm Password"
+                  className="w-full px-4 py-3 border border-[#C5A46D]/45 bg-transparent text-sm focus:outline-none focus:border-[#641C34]"
+                />
+              </div>
+            ) : (
+              <div className="space-y-4">
+                <p className="text-xs text-center text-[#241A17]/70">
+                  Enter the 6-digit OTP sent to <strong>{email}</strong>
+                </p>
+                <input
+                  type="text"
+                  required
+                  maxLength={6}
+                  value={otp}
+                  onChange={(e) => setOtp(e.target.value)}
+                  placeholder="Enter 6-digit OTP"
+                  className="w-full px-4 py-3 border border-[#C5A46D]/45 bg-transparent text-center tracking-[0.35em] text-base focus:outline-none focus:border-[#641C34]"
+                />
+                <button
+                  type="button"
+                  onClick={() => setStep('details')}
+                  className="text-xs text-[#641C34] underline underline-offset-4 block mx-auto"
+                >
+                  Change email
+                </button>
+              </div>
+            )}
+
             <button
               type="submit"
-              className="w-full py-4 bg-[#641C34] text-[#FFFBF4] font-ui text-xs uppercase tracking-[0.18em] hover:bg-[#481323] transition-colors"
+              disabled={loading}
+              className="w-full py-4 bg-[#641C34] text-[#FFFBF4] font-ui text-xs uppercase tracking-[0.18em] hover:bg-[#481323] transition-colors disabled:opacity-60"
             >
-              Create Account
+              {loading
+                ? 'Please wait...'
+                : step === 'details'
+                ? 'Send Verification OTP'
+                : 'Verify & Create Account'}
             </button>
             <p className="text-xs text-center text-[#241A17]/70">
               Already have an account?{' '}

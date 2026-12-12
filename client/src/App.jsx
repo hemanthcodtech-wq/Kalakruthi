@@ -24,6 +24,7 @@ import Wishlist from './pages/Wishlist';
 import Cart from './pages/Cart';
 import Checkout from './pages/Checkout';
 import { Login, Register } from './pages/AuthPages';
+import CustomerLayout from './components/account/CustomerLayout';
 import { Account, MyOrders, SavedAddresses, TrackOrder } from './pages/AccountPages';
 import { About, SizeGuide, Wholesale, Contact, FAQ } from './pages/InfoPages';
 import {
@@ -34,6 +35,17 @@ import {
   TermsOfService,
   NotFound,
 } from './pages/PolicyPages';
+
+import AdminLayout from './components/admin/AdminLayout';
+import AdminLogin from './pages/admin/AdminLogin';
+import AdminDashboard from './pages/admin/AdminDashboard';
+import AdminOrders from './pages/admin/AdminOrders';
+import AdminCategories from './pages/admin/AdminCategories';
+import AdminProducts from './pages/admin/AdminProducts';
+import AdminRevenue from './pages/admin/AdminRevenue';
+import AdminBanners from './pages/admin/AdminBanners';
+import AdminSale from './pages/admin/AdminSale';
+import AdminCoupons from './pages/admin/AdminCoupons';
 
 const queryClient = new QueryClient();
 
@@ -50,6 +62,9 @@ function ScrollToTop() {
 }
 
 function AppShell() {
+  const { pathname } = useLocation();
+  const isAdmin = pathname.startsWith('/admin');
+
   useEffect(() => {
     const lenis = new Lenis({
       duration: 1.1,
@@ -68,6 +83,29 @@ function AppShell() {
       delete window.__lenis;
     };
   }, []);
+
+  if (isAdmin) {
+    return (
+      <>
+        <ScrollToTop />
+        <Routes>
+          <Route path="/admin/login" element={<AdminLogin />} />
+          <Route path="/admin" element={<AdminLayout />}>
+            <Route index element={<AdminDashboard />} />
+            <Route path="dashboard" element={<AdminDashboard />} />
+            <Route path="orders" element={<AdminOrders />} />
+            <Route path="categories" element={<AdminCategories />} />
+            <Route path="products" element={<AdminProducts />} />
+            <Route path="sale" element={<AdminSale />} />
+            <Route path="coupons" element={<AdminCoupons />} />
+            <Route path="revenue" element={<AdminRevenue />} />
+            <Route path="banners" element={<AdminBanners />} />
+          </Route>
+        </Routes>
+        <ToastContainer />
+      </>
+    );
+  }
 
   return (
     <div className="min-h-screen flex flex-col bg-[#FFFBF4] text-[#241A17]">
@@ -95,10 +133,13 @@ function AppShell() {
           <Route path="/checkout" element={<Checkout />} />
           <Route path="/login" element={<Login />} />
           <Route path="/register" element={<Register />} />
-          <Route path="/account" element={<Account />} />
-          <Route path="/account/orders" element={<MyOrders />} />
-          <Route path="/account/orders/:id" element={<MyOrders />} />
-          <Route path="/account/addresses" element={<SavedAddresses />} />
+          <Route path="/account" element={<CustomerLayout />}>
+            <Route index element={<Account />} />
+            <Route path="orders" element={<MyOrders />} />
+            <Route path="orders/:id" element={<MyOrders />} />
+            <Route path="trackings" element={<TrackOrder />} />
+            <Route path="addresses" element={<SavedAddresses />} />
+          </Route>
           <Route path="/track-order" element={<TrackOrder />} />
           <Route path="/about" element={<About />} />
           <Route path="/size-guide" element={<SizeGuide />} />

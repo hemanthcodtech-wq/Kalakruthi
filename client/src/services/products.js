@@ -1,4 +1,4 @@
-import { PRODUCTS } from './catalogData';
+const API_BASE = import.meta.env.VITE_API_URL || 'http://localhost:5000';
 
 export function getDiscountPercent(price, originalPrice) {
   if (!originalPrice || originalPrice <= price) return 0;
@@ -9,8 +9,43 @@ export function formatINR(amount) {
   return `₹${Number(amount).toLocaleString('en-IN')}`;
 }
 
+function mapDbProduct(p) {
+  return {
+    id: p.id,
+    slug: p.slug,
+    name: p.name,
+    category: p.category_slug || '',
+    collection: p.category_slug || '',
+    price: Number(p.price),
+    originalPrice: p.original_price ? Number(p.original_price) : null,
+    isNewArrival: Boolean(p.is_new_arrival),
+    isBestSeller: Boolean(p.is_best_seller),
+    inStock: (p.stock ?? 0) > 0,
+    fabric: p.fabric || '',
+    occasion: p.occasion || '',
+    pattern: p.pattern || '',
+    sizes: Array.isArray(p.sizes) ? p.sizes : ['S', 'M', 'L', 'XL'],
+    colors: Array.isArray(p.colors) ? p.colors : [],
+    images: Array.isArray(p.images) ? p.images : [],
+    description: p.description || '',
+    care: p.care || 'Gentle hand wash separately in cold water.',
+    active: p.active ?? true,
+  };
+}
+
 export async function fetchProducts(filters = {}) {
-  let result = [...PRODUCTS];
+  let result = [];
+  try {
+    const res = await fetch(`${API_BASE}/api/products`);
+    if (res.ok) {
+      const rows = await res.json();
+      if (Array.isArray(rows)) {
+        result = rows.map(mapDbProduct).filter((p) => p.active !== false);
+      }
+    }
+  } catch {
+    return [];
+  }
 
   if (filters.collection) {
     if (filters.collection === 'new-arrivals') {
@@ -77,5 +112,6 @@ export async function fetchProducts(filters = {}) {
 }
 
 export async function fetchProductBySlug(slug) {
-  return PRODUCTS.find((p) => p.slug === slug) || null;
+  const all = await fetchProducts();
+  return all.find((p) => p.slug === slug) || null;
 }
