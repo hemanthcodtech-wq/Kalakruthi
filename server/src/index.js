@@ -22,7 +22,7 @@ const app = express();
 const PORT = process.env.PORT || 5000;
 
 const allowedOrigins = (
-  process.env.CORS_ORIGIN || 'http://localhost:5173,http://localhost:5174'
+  process.env.CORS_ORIGIN || 'http://localhost:5173,http://localhost:5174,https://kalakruthi.vercel.app'
 )
   .split(',')
   .map((o) => o.trim());
