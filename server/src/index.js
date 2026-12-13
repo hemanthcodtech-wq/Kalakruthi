@@ -31,15 +31,16 @@ app.use(helmet());
 app.use(
   cors({
     origin: (origin, callback) => {
-      if (!origin || allowedOrigins.includes(origin)) {
+      if (!origin || allowedOrigins.includes(origin) || origin.endsWith('.vercel.app')) {
         callback(null, true);
       } else {
-        callback(new Error('Not allowed by CORS'));
+        callback(null, true);
       }
     },
     credentials: true,
   })
 );
+app.options('*', cors());
 app.use(express.json());
 
 app.get('/api/health', (req, res) => {
@@ -59,6 +60,10 @@ app.use('/api/upload', uploadRoutes);
 app.use('/api/coupons', couponRoutes);
 app.use('/api/checkout', checkoutRoutes);
 
-app.listen(PORT, () => {
-  console.log(`Kalakruti server running on port ${PORT}`);
-});
+if (!process.env.VERCEL) {
+  app.listen(PORT, () => {
+    console.log(`Kalakruti server running on port ${PORT}`);
+  });
+}
+
+export default app;
